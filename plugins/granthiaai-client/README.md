@@ -7,27 +7,40 @@ knowledge base through a remote MCP server.
 ## What it does
 
 - **Search** (`search_knowledge`, `search_by_keyword`, `list_projects`): a remote
-  MCP server. Claude Code runs its own OAuth on first use - the plugin ships no
-  static credentials. The same server also answers `whoami`, which names the
-  account that OAuth authorised, and so the account your searches are attributed
-  to. It is not a search and costs nothing against your search allowance.
+  MCP server. It signs in with the same session as background sync: Claude Code asks
+  the bundled `granthiaai` binary for the current sign-in each time it connects, so
+  you sign in once for both. The plugin ships no static credentials. The same server
+  also answers `whoami`, which names the account your searches are attributed to. It
+  is not a search and costs nothing against your search allowance.
 - **Background sync**: a Stop hook runs the bundled `granthiaai` binary after each
   Claude session, syncing the finished session to the engine. Secrets are redacted
   on your machine before anything is sent.
 
-## Install (two commands + two one-time browser flows)
+## Install (two commands + one browser sign-in)
 
 ```
 /plugin marketplace add granthiaai/granthiaai-plugins
 /plugin install granthiaai-client@granthiaai
 ```
 
-1. On your first search, Claude Code prompts a one-time **MCP OAuth** in the browser.
-2. Run **`/granthiaai-client:login`** once to authorize **background sync** (a browser
-   window opens to sign in; add `--headless` for the device flow on headless/SSH boxes).
-   Until you do, sync is a no-op and reminds you to log in. Claude Code will ask you to
-   approve the command the first time - that is expected; see
-   [approval](#this-command-requires-approval-when-running-a-command) to stop being asked.
+1. Run **`/granthiaai-client:login`** once (a browser window opens to sign in; add
+   `--headless` for the device flow on headless/SSH boxes). This one sign-in covers
+   **background sync and search**. Until you do, sync is a no-op and reminds you to log
+   in. Claude Code will ask you to approve the command the first time - that is
+   expected; see [approval](#this-command-requires-approval-when-running-a-command) to
+   stop being asked.
+2. **Restart Claude Code** so search picks up the sign-in. Search connects when a
+   session starts, so after signing in, or switching to another account, search uses
+   the new sign-in from the next start.
+
+**Searches are metered.** With the plugin signed in, Claude searches your team's
+knowledge base on its own when it looks relevant, and each search counts against
+your plan's search allowance.
+
+If search cannot use the sign-in (you have not signed in yet, the session expired,
+search points at a different engine than sync, or your Claude Code version does not
+support it), Claude Code falls back to its own **MCP OAuth** prompt in the browser,
+exactly as before.
 
 Background sync's **engine and issuer URLs default to the hosted service**
 (`https://search.granthia.ai` and `https://auth.granthia.ai/realms/granthiaai`),

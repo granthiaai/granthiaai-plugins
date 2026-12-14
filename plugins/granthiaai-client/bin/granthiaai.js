@@ -872,7 +872,7 @@ function logLineTimestamp(line) {
 }
 
 // src/version.ts
-var CLIENT_VERSION = true ? "2026.9.5" : "0.0.0-dev";
+var CLIENT_VERSION = true ? "2026.12.1" : "0.0.0-dev";
 
 // src/commands/status.ts
 function accountFromToken(accessToken) {
@@ -965,7 +965,7 @@ async function statusCommand() {
   console.log(`  last sync: ${lastSyncLine(s.lastSync, s.loggedIn && !s.sessionExpired)}`);
   console.log(`  pending:   ${pendingLine(s.pending)}`);
   if (s.loggedIn) {
-    console.log("  note:      searches are attributed separately, to whichever account authorised Claude Code");
+    console.log("  note:      searches use this account from the next Claude Code start");
   }
 }
 
@@ -1031,7 +1031,7 @@ async function acquireFullScanLock(now = Date.now()) {
 async function acquireRefreshLock(deps) {
   await mkdir6(granthiaaiDir(), { recursive: true });
   const path = refreshLockPath();
-  const deadline = deps.now() + REFRESH_LOCK_WAIT_MS;
+  const deadline = deps.now() + (deps.waitMs ?? REFRESH_LOCK_WAIT_MS);
   for (; ; ) {
     const now = deps.now();
     const lock = await tryCreate(path, now);
@@ -5642,7 +5642,11 @@ function isSessionOver(r) {
   return r.kind === "rejected" && r.message === "invalid_grant";
 }
 async function refreshUnderLock(auth, used, deps) {
-  const lock = await acquireRefreshLock({ now: deps.now, sleep: deps.sleep ?? defaultSleep });
+  const lock = await acquireRefreshLock({
+    now: deps.now,
+    sleep: deps.sleep ?? defaultSleep,
+    waitMs: deps.refreshLockWaitMs
+  });
   try {
     const current = await readCredentials() ?? used;
     if (current.refresh_token !== used.refresh_token) {
@@ -6265,6 +6269,48 @@ async function provisionRuntime(deps = {}) {
   }
 }
 
+// src/auth-header.ts
+var REFRESH_MARGIN_MS = 6e4;
+var LOCK_WAIT_MS = 2e3;
+var REQUEST_TIMEOUT_MS2 = 2e3;
+function sameOrigin(serverUrl, engineUrl) {
+  try {
+    return new URL(serverUrl).origin === new URL(engineUrl).origin;
+  } catch {
+    return false;
+  }
+}
+async function authHeader(serverUrl, deps) {
+  if (!serverUrl) return {};
+  const config = await loadConfig();
+  if (!sameOrigin(serverUrl, config.engine_url)) return {};
+  const creds = await readCredentials();
+  if (creds === null || creds.refresh_rejected_at !== void 0) return {};
+  if (creds.expires_at - deps.now() > REFRESH_MARGIN_MS) {
+    return { Authorization: `Bearer ${creds.access_token}` };
+  }
+  const refreshed = await refreshUnderLock(
+    { issuerUrl: config.issuer_url, clientId: config.client_id },
+    creds,
+    { ...deps, refreshLockWaitMs: LOCK_WAIT_MS }
+  );
+  if (refreshed.kind !== "ok") return {};
+  return { Authorization: `Bearer ${refreshed.credentials.access_token}` };
+}
+async function authHeaderCommand() {
+  let headers = {};
+  try {
+    headers = await authHeader(process.env.CLAUDE_CODE_MCP_SERVER_URL, {
+      fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS2) }),
+      now: () => Date.now()
+    });
+  } catch {
+    headers = {};
+  }
+  process.stdout.write(`${JSON.stringify(headers)}
+`);
+}
+
 // src/index.ts
 var USAGE = `Granthia CLI
 
@@ -6306,6 +6352,11 @@ async function main() {
     // session start shows a hook error.
     case "session-notice":
       await sessionNoticeCommand();
+      return;
+    // Not in USAGE: Claude Code runs it as the plugin MCP server's headersHelper so search
+    // reuses this CLI's sign-in. It always prints a JSON object and never fails (auth-header.ts).
+    case "auth-header":
+      await authHeaderCommand();
       return;
     case "logout":
       await logoutCommand();
