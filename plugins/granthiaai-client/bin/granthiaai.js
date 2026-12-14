@@ -872,7 +872,7 @@ function logLineTimestamp(line) {
 }
 
 // src/version.ts
-var CLIENT_VERSION = true ? "2026.12.1" : "0.0.0-dev";
+var CLIENT_VERSION = true ? "2026.12.2" : "0.0.0-dev";
 
 // src/commands/status.ts
 function accountFromToken(accessToken) {

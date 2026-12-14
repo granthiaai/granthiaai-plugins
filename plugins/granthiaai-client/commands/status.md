@@ -19,7 +19,7 @@ block, in exactly this form:
 
 If the tool call fails, print exactly:
 
-    search as: (unavailable - expected before onboarding completes; otherwise restart Claude Code, then authorise with /mcp)
+    search as: (unavailable - expected before onboarding completes; otherwise run /granthiaai-client:login, restart Claude Code, then authorise with /mcp if still unavailable)
 
 Never guess that value, and never copy the `account:` value from the block into it: if the two
 identities have silently diverged, the guess hides the exact problem this line exists to reveal.
