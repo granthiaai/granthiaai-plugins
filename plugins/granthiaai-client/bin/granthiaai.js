@@ -48,6 +48,9 @@ var PENDING_SUFFIX = ".granthiaai-pending";
 function pendingPath(sessionPath) {
   return sessionPath + PENDING_SUFFIX;
 }
+function promptPath(sessionPath) {
+  return sessionPath + ".granthiaai-prompt";
+}
 function attemptsPath(sessionPath) {
   return sessionPath + ".granthiaai-attempts";
 }
@@ -872,7 +875,7 @@ function logLineTimestamp(line) {
 }
 
 // src/version.ts
-var CLIENT_VERSION = true ? "2026.12.2" : "0.0.0-dev";
+var CLIENT_VERSION = true ? "2026.12.3" : "0.0.0-dev";
 
 // src/commands/status.ts
 function accountFromToken(accessToken) {
@@ -1086,6 +1089,7 @@ async function purgeCommand() {
       try {
         bytes += (await stat4(pendingPath(sessionPath))).size;
         await rm5(pendingPath(sessionPath), { force: true });
+        await rm5(promptPath(sessionPath), { force: true });
         await rm5(attemptsPath(sessionPath), { force: true });
         if (!await exists(sessionPath)) await rm5(cursorPath(sessionPath), { force: true });
         removed++;
@@ -5684,6 +5688,15 @@ function weight(lines) {
   for (const l of lines) total += l.trim().length;
   return total;
 }
+function withAnsweredPrompt(delta, before) {
+  const opens = filterConversationTurns(parseJSONL(delta.join("\n")))[0];
+  if (opens?.role !== "assistant") return delta;
+  for (let i = before.length - 1; i >= 0; i--) {
+    const line = before[i];
+    if (filterConversationTurns(parseJSONL(line))[0]?.role === "user") return [line, ...delta];
+  }
+  return delta;
+}
 function redactChunks(chunks) {
   return chunks.map((c) => ({
     ...c,
@@ -5711,6 +5724,11 @@ async function syncSession(params) {
   const sourceLen = sourceLines.length;
   const sourceDelta = watermark < sourceLen ? sourceLines.slice(watermark) : [];
   const pendingLines = buffer.kind === "read" ? buffer.lines : null;
+  const promptFile = promptPath(sessionPath);
+  const dropBuffer = async () => {
+    await rm6(pending, { force: true });
+    await rm6(promptFile, { force: true });
+  };
   const settleCursor = async (turnIndex) => {
     if (source.kind === "unreadable") return;
     if (source.kind === "absent") await rm6(cursor, { force: true });
@@ -5718,19 +5736,24 @@ async function syncSession(params) {
   };
   const delta = pendingLines && weight(sourceDelta) < weight(pendingLines) ? pendingLines : sourceDelta;
   if (weight(delta) === 0) {
-    if (pendingLines) await rm6(pending, { force: true });
+    if (pendingLines) await dropBuffer();
     if (source.kind === "absent" || sourceLen !== watermark) await settleCursor(nextTurnIndex);
     return { result: { kind: "nothing" }, credentials };
   }
-  const turns = filterConversationTurns(parseJSONL(delta.join("\n")));
+  const saved = await readLines(promptFile);
+  const before = sourceLen >= watermark ? sourceLines.slice(0, watermark) : saved.kind === "read" ? saved.lines : [];
+  const lines = withAnsweredPrompt(delta, before);
+  const turns = filterConversationTurns(parseJSONL(lines.join("\n")));
   const chunks = chunkTurns(turns, nextTurnIndex);
   if (chunks.length === 0) {
     if (sourceAbsent) return { result: { kind: "unchunkable" }, credentials };
-    if (pendingLines) await rm6(pending, { force: true });
+    if (pendingLines) await dropBuffer();
     await settleCursor(nextTurnIndex);
     return { result: { kind: "nothing" }, credentials };
   }
   await writeFile5(pending, delta.map(redactSecrets).join("\n"));
+  if (lines !== delta) await writeFile5(promptFile, redactSecrets(lines[0]));
+  else await rm6(promptFile, { force: true });
   const meta = { repo_url: repoUrl, hostname: hostname2, session_id: sessionId };
   const redacted = redactChunks(chunks);
   const send = (accessToken) => postIngest(engineUrl, accessToken, meta, redacted, { fetch: deps.fetch, timeoutMs: deps.timeoutMs });
@@ -5754,7 +5777,7 @@ async function syncSession(params) {
       if (outcome.reason) {
         return { result: { kind: "capped", reason: outcome.reason }, credentials };
       }
-      await rm6(pending, { force: true });
+      await dropBuffer();
       await settleCursor(nextTurnIndex + chunks.length);
       return {
         result: { kind: "synced", synced: outcome.synced, minVersion: outcome.minVersion },
