@@ -57,7 +57,7 @@ function pluginHandoffLive(root = TRUSTED_ROOT, flag = PLUGIN_HANDOFF_LIVE) {
 // src/stub.ts
 var MIN_CLIENT_VERSION = "2026.12.4";
 var RUNTIME = /^node-v(\d+)\.\d+\.\d+$/;
-var CLIENT = /^(\d{4})\.(\d{1,2})\.(\d+)(?:-qa\.\d+)?$/;
+var CLIENT = /^(\d{4})\.(\d{1,2})\.(\d+)(?:-(?:qa|uat)\.\d+)?$/;
 function atLeast(version, min) {
   const a = CLIENT.exec(version).slice(1).map(Number);
   const b = CLIENT.exec(min).slice(1).map(Number);
