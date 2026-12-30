@@ -21,7 +21,7 @@
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js\" provision-runtime",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js\" provision-runtime; sh -c '[ -x ~/.claude/plugins/data/granthiaai-client-granthiaai/runtime/node ] || ~/.granthiaai/bin/granthiaai provision-runtime'; exit 0",
             "timeout": 600,
             "async": true
           },
@@ -48,6 +48,24 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_DATA}/runtime/node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js", "session-notice"],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_DATA}/runtime/node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js", "rules", "sync", "--session"],
+            "timeout": 120,
+            "async": true
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_DATA}/runtime/node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js", "rules", "check", "--notice"],
             "timeout": 10
           }
         ]
