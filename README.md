@@ -18,13 +18,30 @@ problem twice.
 
 ## Install
 
+macOS or Linux, in a terminal:
+
+```
+curl -fsSL https://granthia.ai/install.sh | bash
+```
+
+Windows, in PowerShell:
+
+```
+irm https://granthia.ai/install.ps1 | iex
+```
+
+Then open a new terminal and run `granthiaai login` once to sign in.
+
+Or install only the plugin, from inside Claude Code. This needs Node.js or the `granthiaai`
+command on your machine already:
+
 ```
 /plugin marketplace add granthiaai/granthiaai-plugins
 /plugin install granthiaai-client@granthiaai
 ```
 
 It works against the hosted service out of the box. See the plugin
-[README](./plugins/granthiaai-client/README.md) for one-time login and sync setup.
+[README](./plugins/granthiaai-client/README.md) for sign-in and sync setup.
 
 ## How it works
 
@@ -40,9 +57,9 @@ It works against the hosted service out of the box. See the plugin
 
 ## Updating
 
-Claude Code does **not** auto-update plugins from third-party marketplaces by default. To
-get new releases, enable auto-update for this marketplace (in `/plugin` -> Marketplaces) or
-run `/plugin marketplace update granthiaai`; updates apply on the next start.
+The plugin turns on automatic updates for this marketplace, so there is nothing to set up.
+Claude Code looks for a new release after the first message of a session, within about ten
+minutes, and uses it from the next start.
 
 ## Learn more
 

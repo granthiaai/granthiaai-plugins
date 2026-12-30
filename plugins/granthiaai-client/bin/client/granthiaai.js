@@ -18958,7 +18958,7 @@ async function acquireRefreshLock(deps) {
 }
 
 // src/version.ts
-var CLIENT_VERSION = true ? "2026.12.4-qa.2" : "0.0.0-dev";
+var CLIENT_VERSION = true ? "2026.12.4-qa.3" : "0.0.0-dev";
 function compareVersions(a, b) {
   const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
   const pb = b.split(".").map((n) => parseInt(n, 10) || 0);

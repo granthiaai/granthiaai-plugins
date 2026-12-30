@@ -16,18 +16,40 @@ knowledge base through a remote MCP server.
   Claude session, syncing the finished session to the engine. Secrets are redacted
   on your machine before anything is sent.
 
-## Install (two commands + one browser sign-in)
+## Install (one command + one browser sign-in)
+
+macOS or Linux, in a terminal:
+
+```
+curl -fsSL https://granthia.ai/install.sh | bash
+```
+
+Windows, in PowerShell:
+
+```
+irm https://granthia.ai/install.ps1 | iex
+```
+
+The installer adds this plugin to Claude Code and sets up the `granthiaai` command.
+
+Or install only the plugin, from inside Claude Code:
 
 ```
 /plugin marketplace add granthiaai/granthiaai-plugins
 /plugin install granthiaai-client@granthiaai
 ```
 
-1. Run **`/granthiaai-client:login`** once (a browser window opens to sign in; add
-   `--headless` for the device flow on headless/SSH boxes). This one sign-in covers
+This second way needs Node.js or the `granthiaai` command on your machine already. With
+neither, use the installer.
+
+Then:
+
+1. Run **`/granthiaai-client:login`** once, or `granthiaai login` in a new terminal if you
+   used the installer (a browser window opens to sign in; add `--headless` for the device
+   flow on headless/SSH boxes). This one sign-in covers
    **background sync and search**. Until you do, sync is a no-op and reminds you to log
    in. Claude Code will ask you to approve the command the first time - that is
-   expected; see [approval](#this-command-requires-approval-when-running-a-command) to
+   expected; see [approval](#this-command-requires-approval-or-a-permission-error) to
    stop being asked.
 2. **Restart Claude Code** so search picks up the sign-in. Search connects when a
    session starts, so after signing in, or switching to another account, search uses
@@ -100,14 +122,18 @@ This must be an environment variable (Claude Code reads it for `.mcp.json`); the
 
 ## Updating
 
-Third-party marketplaces don't auto-update by default, so run `/plugin marketplace update
-granthiaai` periodically (or enable auto-update in `/plugin` -> Marketplaces) to get new
-releases; they apply on the next start or via `/reload-plugins`.
+The plugin turns on automatic updates for the Granthia marketplace, so there is nothing to set
+up. Claude Code looks for a new release after the first message of a session, within about ten
+minutes, and uses it from the next start.
+
+To update right away, run `claude plugin marketplace update granthiaai` and then
+`claude plugin update granthiaai-client@granthiaai` in a terminal, and restart Claude Code.
 
 ## Commands
 
 Run these as slash commands inside Claude Code (they invoke the plugin's bundled binary -
-no separate CLI install needed):
+no separate CLI install needed). If you used the installer, `granthiaai login`, `status`, `logout`
+and `sync` do the same in a terminal:
 
 - `/granthiaai-client:login` - authorize background sync (a browser window opens to sign
   in; `--headless` uses the device flow; tokens stored at `~/.granthiaai/credentials.json`,
