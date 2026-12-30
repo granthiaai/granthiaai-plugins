@@ -27,8 +27,7 @@
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_DATA}/runtime/bin/node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js", "provision-runtime"],
+            "command": "sh -c '[ ! -x \"$1\" ] || \"$1\" \"$0\" provision-runtime' \"${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js\" \"${CLAUDE_PLUGIN_DATA}/runtime/bin/node\"; exit 0",
             "timeout": 600,
             "async": true
           },
