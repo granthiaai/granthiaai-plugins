@@ -3,7 +3,7 @@
     "granthiaai": {
       "type": "http",
       "url": "${GRANTHIAAI_ENGINE_URL:-https://search.granthia.ai}/mcp",
-      "headersHelper": "\"${CLAUDE_PLUGIN_DATA}/runtime/node\" \"${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js\" auth-header 2>/dev/null || echo '{}'"
+      "headersHelper": "\"${CLAUDE_PLUGIN_DATA}/runtime/node\" \"${CLAUDE_PLUGIN_ROOT}/bin/granthiaai.js\" auth-header || echo {}"
     }
   }
 }
