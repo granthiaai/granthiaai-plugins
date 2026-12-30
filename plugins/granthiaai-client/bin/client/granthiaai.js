@@ -18958,7 +18958,7 @@ async function acquireRefreshLock(deps) {
 }
 
 // src/version.ts
-var CLIENT_VERSION = true ? "2026.12.4-qa.5" : "0.0.0-dev";
+var CLIENT_VERSION = true ? "2026.12.4-qa.6" : "0.0.0-dev";
 function compareVersions(a, b) {
   const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
   const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
@@ -21242,6 +21242,19 @@ async function headEntry(root, path) {
   const text = await headFile(root, path);
   return text === null ? null : { mode, text };
 }
+async function refreshUnchanged(root, paths) {
+  if (paths.length === 0) return /* @__PURE__ */ new Set();
+  const raw = (await git(root, ["--literal-pathspecs", "diff-files", "-z", "--", ...paths])).stdout.split("\0");
+  const modified = /* @__PURE__ */ new Set();
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const [before, now, blob, , status] = raw[i].slice(1).split(" ");
+    const path = raw[i + 1];
+    const same2 = status === "M" && before === now && (await git(root, ["hash-object", "--", path])).stdout.trim() === blob;
+    if (same2) await git(root, ["update-index", "--", path]);
+    else modified.add(path);
+  }
+  return modified;
+}
 async function originUrl(root) {
   const r = await git(root, ["config", "--get", "remote.origin.url"]);
   return r.ok && r.stdout.trim() !== "" ? r.stdout.trim() : null;
@@ -21578,7 +21591,7 @@ import { access as access5 } from "fs/promises";
 import { join as join16 } from "path";
 async function reportCommittedState(root, client, opts) {
   const origin = await originUrl(root);
-  if (!origin) return "skipped";
+  if (!origin || /^([a-z]:|\.{1,2})[\\/]/i.test(origin)) return "skipped";
   const repoUrl2 = canonicalizeRepoUrl(origin);
   if (!isCanonicalRepoUrl(repoUrl2)) return "skipped";
   const [tip, head] = await Promise.all([defaultBranch(root), headCommit(root)]);
@@ -21635,7 +21648,7 @@ function selfConsistent(block) {
   return sha !== void 0 && rulesSha256(lines2.slice(1, -1).join("\n")) === sha;
 }
 var COPY_MAX_AGE_MS = 30 * 864e5;
-var sameText = (a, b) => rulesSha256(a) === rulesSha256(b);
+var sameText = (a, b) => a === b || a !== null && b !== null && rulesSha256(a) === rulesSha256(b);
 async function checkPath(root, source, path) {
   try {
     await assertManagedPath(root, path);
@@ -21750,6 +21763,7 @@ async function applyBundle(input2) {
     if (await readOrNull(full) !== op.before) {
       if (tmp) await rm13(tmp, { force: true });
       result.skippedChanged = op.path;
+      await refreshUnchanged(root, result.changed.map((c) => c.path));
       return result;
     }
     try {
@@ -21772,7 +21786,8 @@ async function applyBundle(input2) {
   };
   const lockText = serializeLock(lock);
   const lockFull = join17(root, LOCK_PATH);
-  if (await readOrNull(lockFull) !== lockText) {
+  const lockNow = await readOrNull(lockFull);
+  if (lockNow !== lockText && (!sameText(lockNow, lockText) || (await refreshUnchanged(root, [LOCK_PATH])).has(LOCK_PATH))) {
     await input2.onWrite?.();
     const tmp = await writeAtomic(lockFull, lockText);
     await rename9(tmp, lockFull).catch(async (err) => {
@@ -21781,6 +21796,7 @@ async function applyBundle(input2) {
     });
     result.changed.push({ path: LOCK_PATH, removed: false });
   }
+  await refreshUnchanged(root, [...target.files.map((f) => f.path), LOCK_PATH]);
   return result;
 }
 function restoredAgents(text, atHead) {
@@ -21803,11 +21819,13 @@ async function restoreToHead(root, gitDir2, now, disk, head, onWrite) {
     const text = await view.read("AGENTS.md");
     if (restoredAgents(text, await headFile(root, "AGENTS.md")) !== text) throw new NotUtf8();
   }
+  const modified = await refreshUnchanged(root, [...paths, LOCK_PATH]);
   const changed = [];
   const reverted = [];
   const put = async (path, before, text, copy) => {
     const full = join17(root, path);
-    if (await readOrNull(full) === text) return;
+    const onDisk = await readOrNull(full);
+    if (onDisk === text || sameText(onDisk, text) && !modified.has(path)) return;
     await onWrite?.();
     if (await readOrNull(full) !== before) return;
     if (copy !== void 0) reverted.push({ path, copy: await saveCopy({ root, gitDir: gitDir2, now }, path, copy) });
@@ -21826,7 +21844,7 @@ async function restoreToHead(root, gitDir2, now, disk, head, onWrite) {
     const atHead = await headFile(root, path);
     if (path !== "AGENTS.md") {
       const current = await readOrNull(join17(root, path));
-      const edited2 = current !== null && current !== atHead && !known(path).has(rulesSha256(current));
+      const edited2 = current !== null && !sameText(current, atHead) && !known(path).has(rulesSha256(current));
       await put(path, current, atHead, edited2 ? current : void 0);
       continue;
     }
@@ -21839,6 +21857,7 @@ async function restoreToHead(root, gitDir2, now, disk, head, onWrite) {
   }
   const lockNow = await readOrNull(join17(root, LOCK_PATH));
   await put(LOCK_PATH, lockNow, await headFile(root, LOCK_PATH));
+  await refreshUnchanged(root, [...paths, LOCK_PATH]);
   return { changed, reverted };
 }
 
